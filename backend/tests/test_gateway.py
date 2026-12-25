@@ -86,3 +86,15 @@ def test_safe_simulation_scenarios_pass():
     body = response.json()
     assert body["count"] == 5
     assert all(item["passed"] for item in body["results"])
+
+
+def test_dashboard_is_served():
+    response = client.get("/")
+    assert response.status_code == 200
+    assert "AGENT ZERO" in response.text
+    assert "Run attack simulation" in response.text
+
+
+def test_unknown_scenario_returns_validation_error():
+    response = client.post("/api/v1/simulate", json={"scenario_ids": ["not-a-real-scenario"]})
+    assert response.status_code == 422
