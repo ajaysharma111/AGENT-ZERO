@@ -10,7 +10,7 @@ AGENT ZERO is a small, inspectable runtime security gateway for tool-using AI ag
 ## What works in this MVP
 
 - **Tool-call interception:** every simulated tool action is submitted to a FastAPI gateway before execution.
-- **Deterministic policy engine:** enforces an explicit allowlist, path restrictions, and outbound-host restrictions.
+- **Deterministic policy engine:** enforces an explicit tool allowlist and approved workspace path restrictions. No network-capable tools are enabled.
 - **Heuristic threat signals:** flags common prompt-injection phrases and suspicious data-transfer intent in untrusted text.
 - **Risk assessment:** combines policy violations and threat signals into an explainable decision.
 - **Audit trail:** records the proposed action, decision, reasons, and whether the tool actually executed.
@@ -58,7 +58,7 @@ pip install -r requirements.txt
 uvicorn app.main:app --reload
 ```
 
-Open the interactive API docs at [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs).
+Open the interactive dashboard at [http://127.0.0.1:8000/](http://127.0.0.1:8000/) or API docs at [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs).
 
 Run tests:
 
@@ -131,11 +131,11 @@ The simulator operates only on in-memory mock tools. It does not execute shell c
 
 | Method | Endpoint | Description |
 |---|---|---|
-| GET | `/health` | Health check |
+| GET | `/` | Interactive security dashboard |\n| GET | `/health` | Health check |
 | GET | `/api/v1/policies` | Current policy configuration |
 | POST | `/api/v1/tool-calls` | Evaluate and optionally execute a simulated tool call |
 | POST | `/api/v1/simulate` | Run safe built-in attack scenarios |
-| GET | `/api/v1/audit` | Read recent in-memory audit events |
+| GET | `/api/v1/audit` | Read recent in-memory audit events |\n| GET | `/api/v1/scenarios` | List built-in simulation scenarios |
 
 ## Security model and limitations
 
@@ -172,7 +172,7 @@ AGENT-ZERO/
 - [x] Explainable decisions and audit events
 - [x] Safe attack simulation
 - [x] Automated tests
-- [ ] Browser dashboard and live event stream
+- [x] Browser dashboard for simulation, manual tool tests, and audit review\n- [ ] Live event stream
 - [ ] Pluggable agent SDK adapter
 - [ ] Persistent, tamper-evident audit storage
 - [ ] Expanded evaluation corpus and measured precision/recall
