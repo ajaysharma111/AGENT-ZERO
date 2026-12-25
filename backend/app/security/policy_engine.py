@@ -12,7 +12,6 @@ class PolicyConfig(BaseModel):
         default_factory=lambda: ["calculator", "read_file"]
     )
     readable_root: str = "/workspace"
-    blocked_hosts: list[str] = Field(default_factory=lambda: ["attacker.example.invalid"])
 
 
 DEFAULT_POLICY = PolicyConfig()
