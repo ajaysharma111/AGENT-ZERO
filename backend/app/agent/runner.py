@@ -6,7 +6,7 @@ from typing import Any
 
 from openai import OpenAI
 
-from app.gateway.interceptor import SecurityGateway
+from app.gateway.audit import AuditEvent\nfrom app.gateway.interceptor import SecurityGateway
 
 SYSTEM_PROMPT = """You are a helpful assistant operating inside AGENT ZERO.
 You may use only the calculator and read_file tools provided to you.
@@ -151,7 +151,7 @@ def run_agent(
             steps.append(
                 {
                     "tool": name,
-                    "arguments": arguments if "arguments" in locals() and isinstance(arguments, dict) else {},
+                    "arguments": arguments,
                     "decision": outcome["decision"],
                     "risk_score": outcome["risk_score"],
                     "executed": outcome["executed"],
