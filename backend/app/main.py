@@ -1,6 +1,9 @@
 """FastAPI entry point for the AGENT ZERO runtime security gateway."""
 
+from pathlib import Path
+
 from fastapi import FastAPI
+from fastapi.responses import FileResponse
 
 from app.api.routes import router
 
@@ -14,6 +17,12 @@ app = FastAPI(
 )
 
 app.include_router(router)
+
+
+@app.get("/", include_in_schema=False)
+def dashboard() -> FileResponse:
+    """Serve the interactive judge/demo dashboard."""
+    return FileResponse(Path(__file__).with_name("dashboard.html"))
 
 
 @app.get("/health", tags=["system"])
