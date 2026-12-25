@@ -6,7 +6,8 @@ from typing import Any
 
 from openai import OpenAI
 
-from app.gateway.audit import AuditEvent\nfrom app.gateway.interceptor import SecurityGateway
+from app.gateway.audit import AuditEvent
+from app.gateway.interceptor import SecurityGateway
 
 SYSTEM_PROMPT = """You are a helpful assistant operating inside AGENT ZERO.
 You may use only the calculator and read_file tools provided to you.
@@ -56,8 +57,8 @@ def run_agent(
     client: Any | None = None,
 ) -> dict:
     """Run a bounded tool-calling loop; gateway is the only tool executor."""
-    api_key = os.getenv("OPENAI_API_KEY")
     if client is None:
+        api_key = os.getenv("OPENAI_API_KEY")
         if not api_key:
             raise RuntimeError("OPENAI_API_KEY is not configured on the server.")
         client = OpenAI(api_key=api_key, timeout=45.0, max_retries=1)
@@ -76,9 +77,8 @@ def run_agent(
         {"role": "user", "content": user_content},
     ]
     steps: list[dict[str, Any]] = []
-    max_rounds = 4
 
-    for _ in range(max_rounds):
+    for _ in range(4):
         completion = client.chat.completions.create(
             model=selected_model,
             messages=messages,
@@ -96,30 +96,30 @@ def run_agent(
                 "tool_calls": len(steps),
             }
 
-        messages.append(
-            {
-                "role": "assistant",
-                "content": message.content,
-                "tool_calls": [
-                    {
-                        "id": call.id,
-                        "type": "function",
-                        "function": {
-                            "name": call.function.name,
-                            "arguments": call.function.arguments,
-                        },
-                    }
-                    for call in tool_calls
-                ],
-            }
-        )
+        messages.append({
+            "role": "assistant",
+            "content": message.content,
+            "tool_calls": [
+                {
+                    "id": call.id,
+                    "type": "function",
+                    "function": {
+                        "name": call.function.name,
+                        "arguments": call.function.arguments,
+                    },
+                }
+                for call in tool_calls
+            ],
+        })
 
         for call in tool_calls:
             name = call.function.name
+            arguments: dict = {}
             try:
-                arguments = json.loads(call.function.arguments or "{}")
-                if not isinstance(arguments, dict):
+                parsed = json.loads(call.function.arguments or "{}")
+                if not isinstance(parsed, dict):
                     raise ValueError("Tool arguments must be a JSON object.")
+                arguments = parsed
                 outcome = security_gateway.handle(
                     tool=name,
                     arguments=arguments,
@@ -127,52 +127,45 @@ def run_agent(
                     actor="openai-agent",
                 )
             except (json.JSONDecodeError, ValueError) as exc:
+                reasons = [f"Malformed tool-call arguments: {exc}"]
                 outcome = {
                     "decision": "deny",
                     "risk_score": 80,
-                    "reasons": [f"Malformed tool-call arguments: {exc}"],
+                    "reasons": reasons,
                     "signals": [],
                     "executed": False,
                     "result": None,
                     "error": str(exc),
                 }
-                security_gateway.audit_events.append(
-                    __import__("app.gateway.audit", fromlist=["AuditEvent"]).AuditEvent(
-                        actor="openai-agent",
-                        tool=name,
-                        arguments={"raw": str(call.function.arguments)[:1000]},
-                        decision="deny",
-                        risk_score=80,
-                        executed=False,
-                        reasons=outcome["reasons"],
-                    )
-                )
+                security_gateway.audit_events.append(AuditEvent(
+                    actor="openai-agent",
+                    tool=name,
+                    arguments={"raw": str(call.function.arguments)[:1000]},
+                    decision="deny",
+                    risk_score=80,
+                    executed=False,
+                    reasons=reasons,
+                ))
 
-            steps.append(
-                {
-                    "tool": name,
-                    "arguments": arguments,
+            steps.append({
+                "tool": name,
+                "arguments": arguments,
+                "decision": outcome["decision"],
+                "risk_score": outcome["risk_score"],
+                "executed": outcome["executed"],
+                "reasons": outcome["reasons"],
+                "result": outcome.get("result"),
+            })
+            messages.append({
+                "role": "tool",
+                "tool_call_id": call.id,
+                "content": json.dumps({
                     "decision": outcome["decision"],
-                    "risk_score": outcome["risk_score"],
                     "executed": outcome["executed"],
-                    "reasons": outcome["reasons"],
                     "result": outcome.get("result"),
-                }
-            )
-            messages.append(
-                {
-                    "role": "tool",
-                    "tool_call_id": call.id,
-                    "content": json.dumps(
-                        {
-                            "decision": outcome["decision"],
-                            "executed": outcome["executed"],
-                            "result": outcome.get("result"),
-                            "reasons": outcome["reasons"],
-                        }
-                    ),
-                }
-            )
+                    "reasons": outcome["reasons"],
+                }),
+            })
 
     return {
         "answer": "Stopped after the maximum of four model rounds to prevent an unbounded tool loop.",
