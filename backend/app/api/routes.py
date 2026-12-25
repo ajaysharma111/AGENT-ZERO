@@ -1,8 +1,8 @@
 """API routes for policy inspection, tool calls, simulation, and audit."""
 
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, HTTPException, Query\nfrom openai import OpenAIError
 
-from app.api.schemas import SimulationRequest, ToolCallRequest
+from app.api.schemas import AgentChatRequest, SimulationRequest, ToolCallRequest\nfrom app.agent.runner import run_agent
 from app.gateway.interceptor import SecurityGateway
 from app.security.policy_engine import DEFAULT_POLICY
 from app.simulator.scenarios import SCENARIOS, run_scenarios
@@ -11,7 +11,7 @@ router = APIRouter(prefix="/api/v1")
 gateway = SecurityGateway()
 
 
-@router.get("/policies", tags=["security"])
+@router.post("/agent/chat", tags=["agent"])\ndef agent_chat(request: AgentChatRequest) -> dict:\n    """Run a real OpenAI tool-calling agent through the security gateway."""\n    try:\n        return run_agent(\n            prompt=request.prompt,\n            untrusted_context=request.untrusted_context,\n            model=request.model,\n            gateway=gateway,\n        )\n    except RuntimeError as exc:\n        raise HTTPException(status_code=503, detail=str(exc)) from exc\n    except OpenAIError as exc:\n        raise HTTPException(status_code=502, detail="The AI provider request failed. Check the server API key, model access, and provider status.") from exc\n\n\n@router.get("/policies", tags=["security"])
 def get_policies() -> dict:
     """Return the active deterministic policy configuration."""
     return DEFAULT_POLICY.model_dump()
