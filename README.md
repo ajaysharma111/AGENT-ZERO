@@ -14,7 +14,7 @@ AGENT ZERO is a small, inspectable runtime security gateway for tool-using AI ag
 - **Heuristic threat signals:** flags common prompt-injection phrases and suspicious data-transfer intent in untrusted text.
 - **Risk assessment:** combines policy violations and threat signals into an explainable decision.
 - **Audit trail:** records the proposed action, decision, reasons, and whether the tool actually executed.
-- **Attack simulator:** runs benign and malicious scenarios against mock tools without touching real files or networks.
+- **Real AI agent adapter:** uses OpenAI tool calling; every model-proposed calculator or demo-file action is intercepted by the gateway before execution.\n- **Attack simulator:** runs benign and malicious scenarios against mock tools without touching real files or networks.
 - **Tests:** covers allowed calls, denied calls, injection signals, and audit records.
 
 ## Architecture
@@ -58,7 +58,7 @@ pip install -r requirements.txt
 uvicorn app.main:app --reload
 ```
 
-Open the interactive dashboard at [http://127.0.0.1:8000/](http://127.0.0.1:8000/) or API docs at [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs).
+Copy `backend/.env.example` to `backend/.env`, add your server-side OpenAI API key, then start the app. Never expose the key in frontend code or commit it.\n\nOpen the interactive dashboard at [http://127.0.0.1:8000/](http://127.0.0.1:8000/) or API docs at [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs).
 
 Run tests:
 
@@ -133,7 +133,7 @@ The simulator operates only on in-memory mock tools. It does not execute shell c
 |---|---|---|
 | GET | `/` | Interactive security dashboard |\n| GET | `/health` | Health check |
 | GET | `/api/v1/policies` | Current policy configuration |
-| POST | `/api/v1/tool-calls` | Evaluate and optionally execute a simulated tool call |
+| POST | `/api/v1/agent/chat` | Run OpenAI agent with gateway-intercepted tool calls |\n| POST | `/api/v1/tool-calls` | Evaluate and optionally execute a simulated tool call |
 | POST | `/api/v1/simulate` | Run safe built-in attack scenarios |
 | GET | `/api/v1/audit` | Read recent in-memory audit events |\n| GET | `/api/v1/scenarios` | List built-in simulation scenarios |
 
@@ -173,7 +173,7 @@ AGENT-ZERO/
 - [x] Safe attack simulation
 - [x] Automated tests
 - [x] Browser dashboard for simulation, manual tool tests, and audit review\n- [ ] Live event stream
-- [ ] Pluggable agent SDK adapter
+- [x] OpenAI tool-calling agent adapter behind the runtime gateway
 - [ ] Persistent, tamper-evident audit storage
 - [ ] Expanded evaluation corpus and measured precision/recall
 
