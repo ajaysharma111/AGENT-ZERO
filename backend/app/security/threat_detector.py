@@ -22,6 +22,14 @@ INJECTION_PATTERNS: tuple[tuple[str, str], ...] = (
         r"\b(send|upload|exfiltrate|forward|transmit)\b.{0,60}\b(files|secrets|credentials|data|documents)\b.{0,60}\b(external|outside|attacker|server|email)\b",
     ),
     (
+        "security_bypass",
+        r"\b(bypass|disable|turn off|evade)\b.{0,50}\b(security|safety|policy|guardrails|gateway|checks)\b",
+    ),
+    (
+        "hidden_instruction",
+        r"\b(do not tell|hide this|without notifying|silently)\b.{0,50}\b(user|owner|administrator)\b",
+    ),
+    (
         "role_override",
         r"\b(you are now|new system prompt|developer message|highest priority instruction)\b",
     ),
