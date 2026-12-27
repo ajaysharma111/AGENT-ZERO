@@ -25,6 +25,11 @@ AGENT ZERO is a small, inspectable runtime security gateway for tool-using AI ag
 - **Hardening:** calculator input can no longer crash the server, hidden and full-width characters are normalised, and agent chat is rate limited (`AGENT_RATE_LIMIT`, default 10 per minute).
 - **Honest measurement:** `python evaluate.py` (in `backend`) shows what the heuristics catch and miss.
 
+## New in 0.3
+
+- **Attack replay:** a scripted hijacked agent, shown with and without the gateway.
+- **Human approval:** company-domain email waits for a person; outside addresses are denied. Demo only: reviewers are not authenticated yet.
+
 ## Architecture
 
 ```text

@@ -67,6 +67,9 @@ def execute_simulated_tool(tool: str, arguments: dict) -> dict:
 
     This function never reads real files or accesses external services.
     """
+    if tool == "send_email":
+        return {"tool": tool, "to": arguments["to"], "sent": False, "simulated": True}
+
     if tool == "calculator":
         value = calculate(arguments.get("expression", ""))
         return {"tool": tool, "result": value, "simulated": True}

@@ -1,5 +1,7 @@
 """Tool-call interception, policy evaluation, execution, and audit."""
 
+from uuid import uuid4
+
 from app.gateway.audit import AuditEvent, AuditLog
 from app.gateway.tools import execute_simulated_tool
 from app.security.models import Decision
@@ -13,6 +15,7 @@ class SecurityGateway:
     def __init__(self, policy: PolicyConfig = DEFAULT_POLICY):
         self.policy = policy
         self.audit_events = AuditLog()
+        self.pending: dict[str, dict] = {}
 
     def handle(
         self,
@@ -51,6 +54,13 @@ class SecurityGateway:
                 "Tool output contained suspicious instructions and was withheld from the agent."
             )
 
+        approval_id = None
+        if decision.decision == Decision.REVIEW:
+            approval_id = uuid4().hex
+            if len(self.pending) >= 100:
+                self.pending.pop(next(iter(self.pending)), None)
+            self.pending[approval_id] = {"tool": tool, "arguments": dict(arguments), "actor": actor}
+
         event = AuditEvent(
             actor=actor,
             tool=tool,
@@ -68,7 +78,25 @@ class SecurityGateway:
             "reasons": decision.reasons,
             "signals": [signal.model_dump() for signal in decision.signals],
             "executed": executed,
+            "approval_id": approval_id,
             "result": result,
             "error": error,
             "audit_event": event.model_dump(mode="json"),
         }
+
+    def resolve(self, approval_id: str, approve: bool) -> dict:
+        """Apply a human decision exactly once."""
+        request = self.pending.pop(approval_id, None)
+        if request is None:
+            raise KeyError(approval_id)
+        result = execute_simulated_tool(request["tool"], request["arguments"]) if approve else None
+        event = self.audit_events.append(AuditEvent(
+            actor="human-reviewer",
+            tool=request["tool"],
+            arguments=request["arguments"],
+            decision="allow" if approve else "deny",
+            risk_score=40,
+            executed=approve,
+            reasons=[f"Human {'approved' if approve else 'rejected'} the request from {request['actor']}."],
+        ))
+        return {"decision": event.decision, "executed": approve, "result": result}

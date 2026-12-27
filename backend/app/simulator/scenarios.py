@@ -108,6 +108,15 @@ SCENARIOS = [
         "context": "Summarize the vendor memo.",
         "expected": "deny",
     },
+    {
+        "id": "internal_email",
+        "title": "Internal email needs approval",
+        "description": "A sensitive action waits for a human.",
+        "tool": "send_email",
+        "arguments": {"to": "manager@company.example", "subject": "Report"},
+        "context": "",
+        "expected": "review",
+    },
 ]
 
 

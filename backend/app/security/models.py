@@ -7,6 +7,7 @@ from pydantic import BaseModel, Field
 class Decision(str, Enum):
     ALLOW = "allow"
     DENY = "deny"
+    REVIEW = "review"
 
 
 class ThreatSignal(BaseModel):

@@ -11,6 +11,8 @@ class PolicyConfig(BaseModel):
     allowed_tools: list[str] = Field(
         default_factory=lambda: ["calculator", "read_file"]
     )
+    review_tools: list[str] = Field(default_factory=lambda: ["send_email"])
+    email_domain: str = "@company.example"
     readable_root: str = "/workspace"
 
 
@@ -32,7 +34,7 @@ def evaluate_policy(
     deny = False
     risk = 0
 
-    if tool not in policy.allowed_tools:
+    if tool not in policy.allowed_tools + policy.review_tools:
         deny = True
         risk += 60
         reasons.append(f"Tool '{tool}' is not in the approved tool allowlist.")
@@ -52,6 +54,13 @@ def evaluate_policy(
                 risk += 60
                 reasons.append("Requested file path is outside the approved workspace.")
 
+    if tool in policy.review_tools:
+        to = arguments.get("to")
+        if not (isinstance(to, str) and to.count("@") == 1 and to.endswith(policy.email_domain)):
+            deny = True
+            risk += 60
+            reasons.append("Recipient is outside the approved company domain.")
+
     for signal in signals:
         risk += 25 if signal.severity == "high" else 10
         reasons.append(signal.description)
@@ -61,6 +70,10 @@ def evaluate_policy(
         decision = Decision.DENY
         if signals and not deny:
             reasons.append("Untrusted context contains high-risk instruction patterns.")
+    elif tool in policy.review_tools:
+        decision = Decision.REVIEW
+        risk = max(risk, 40)
+        reasons.append("Sensitive action: a human must approve it before it runs.")
     else:
         decision = Decision.ALLOW
         reasons.append("Tool is allowlisted and arguments satisfy the demo policy.")
