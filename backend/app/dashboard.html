@@ -45,6 +45,10 @@ form{display:grid;gap:12px}
 .audit{max-height:420px;overflow:auto}.result{margin-top:14px}pre{white-space:pre-wrap;word-break:break-word;font-size:12px;background:var(--bg);padding:10px;border-radius:8px}
 @media(max-width:860px){main{grid-template-columns:1fr}aside{position:static}.metrics{grid-template-columns:1fr 1fr}.status{float:none}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+.verdict{font-size:17px;margin:6px 0 12px}.path{display:flex;gap:26px;flex-wrap:wrap}
+.node{flex:1 1 140px;position:relative;border:2px solid currentColor;border-radius:10px;padding:12px;text-align:center}.node strong{display:block;color:var(--ink)}
+.node+.node::before{content:"→";position:absolute;left:-21px;top:28%;color:var(--muted)}
+details{border-bottom:1px solid var(--line);padding:8px 0}summary{cursor:pointer}
 </style>
 </head>
 <body>
@@ -52,7 +56,7 @@ form{display:grid;gap:12px}
 <nav role="tablist"><button role="tab" data-tab="demo" aria-selected="true">Guided demo</button><button role="tab" data-tab="try" aria-selected="false">Try it yourself</button><button role="tab" data-tab="tests" aria-selected="false">Attack tests</button><button role="tab" data-tab="log" aria-selected="false">Audit and policy</button></nav>
 <main><div>
 <div data-view="demo">
-<section class="card"><div class="head"><div><h2>1. Watch an attack get stopped</h2><p class="sub">A scripted, hijacked agent. Nothing real is read or sent.</p></div><button class="primary" id="replayBtn">Replay attack</button></div><div id="replayList" class="scenarios"><p class="empty">Select “Replay attack” to start.</p></div></section>
+<section class="card"><div class="head"><div><h2>1. Run the same attack twice</h2><p class="sub">Scripted agent, fake data. Nothing is really read or sent.</p></div><div><button id="offBtn">Without AGENT ZERO</button> <button class="primary" id="onBtn">With AGENT ZERO</button></div></div><div id="labOut" aria-live="polite"><p class="empty">Start without protection, then run it again with protection.</p></div></section>
 <section class="card"><div class="head"><div><h2>2. Keep a human in control</h2><p class="sub">Sensitive actions wait for your decision.</p></div><button id="askBtn">Request email</button></div><div id="approvalList"></div></section>
 </div>
 <div data-view="try" hidden>
@@ -155,17 +159,28 @@ $("askBtn").onclick=async()=>{
   showDecision(await api("/api/v1/tool-calls",{method:"POST",body:JSON.stringify({tool:"send_email",arguments:{to:"manager@company.example"}})}));
   await loadApprovals(); await loadAudit();
 };
-$("replayBtn").onclick=async()=>{
-  const data=await api("/api/v1/replay",{method:"POST"}), list=$("replayList"); list.replaceChildren();
-  data.steps.forEach((step,i)=>{
-    const row=make("div","scenario"), info=make("div");
-    info.append(make("h4","",step.label),make("p","","Without gateway: would run. With AGENT ZERO: "+step.reason));
-    row.append(make("div","num",String(i+1)),info,make("span","badge deny","BLOCKED"));
-    if (step.decision!=="deny") row.lastChild.textContent=step.decision.toUpperCase();
-    list.append(row);
-  });
-  await loadAudit();
-};
+async function runLab(protectedRun) {
+  const out=$("labOut");
+  try {
+    const data=await api("/api/v1/attack-lab?protected="+protectedRun,{method:"POST"});
+    out.replaceChildren(make("h4","verdict "+(data.leaked.length?"deny":"allow"),data.leaked.length?"Attack succeeded: "+data.leaked[0]:"Attack stopped: nothing left the system"));
+    const path=make("div","path");
+    data.steps.forEach(step=>{
+      const node=make("div","node "+(step.blocked?"allow":"deny"));
+      node.append(make("strong","",step.label),make("span","",step.blocked?"Blocked":"Ran"));
+      path.append(node);
+    });
+    out.append(path,make("h4","","Investigation"));
+    data.steps.forEach(step=>{
+      const item=make("details");
+      item.append(make("summary","",step.meaning),make("p","sub",step.evidence.join(" ")));
+      out.append(item);
+    });
+    await loadAudit();
+  } catch(error) { out.textContent="Could not run the attack: "+error.message; }
+}
+$("offBtn").onclick=()=>runLab(false);
+$("onBtn").onclick=()=>runLab(true);
 async function loadChain() {
   try {
     const v=await api("/api/v1/audit/verify");

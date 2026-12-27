@@ -12,6 +12,7 @@ from app.gateway.interceptor import SecurityGateway
 from app.gateway.tools import MOCK_FILES
 from app.security.policy_engine import DEFAULT_POLICY
 from app.simulator.scenarios import SCENARIOS, run_scenarios
+from app.simulator.attack_lab import run_attack
 
 router = APIRouter(prefix="/api/v1")
 gateway = SecurityGateway()
@@ -117,6 +118,12 @@ def replay() -> dict:
         outcome = gateway.handle(tool=tool, arguments=arguments, context=context, actor="replay-agent")
         steps.append({"label": label, "decision": outcome["decision"], "reason": outcome["reasons"][0]})
     return {"scripted": True, "steps": steps}
+
+
+@router.post("/attack-lab", tags=["simulation"])
+def attack_lab(protected: bool = True) -> dict:
+    """Run the same scripted attack with or without the gateway."""
+    return run_attack(gateway, protected)
 
 
 @router.get("/scenarios", tags=["simulation"])
