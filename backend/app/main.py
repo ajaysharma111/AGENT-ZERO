@@ -13,7 +13,7 @@ app = FastAPI(
         "A deterministic runtime security gateway for tool-using AI agents. "
         "All demo tools are simulated and do not access real resources."
     ),
-    version="0.1.0",
+    version="0.2.0",
 )
 
 app.include_router(router)
@@ -28,4 +28,4 @@ def dashboard() -> FileResponse:
 @app.get("/health", tags=["system"])
 def health() -> dict[str, str]:
     """Return service health and version."""
-    return {"status": "ok", "service": "agent-zero", "version": "0.1.0"}
+    return {"status": "ok", "service": "agent-zero", "version": "0.2.0"}

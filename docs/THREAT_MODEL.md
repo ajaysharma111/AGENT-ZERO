@@ -22,6 +22,8 @@
 - Deterministic argument and workspace path checks.
 - Transparent heuristic content signals.
 - Execution only after an allow decision.
+- Tool outputs are scanned and withheld when suspicious.
+- Hash-chained audit events.
 - Explainable in-memory audit events.
 
 ## Out of scope

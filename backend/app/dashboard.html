@@ -23,7 +23,7 @@ button{border:1px solid #34516e;border-radius:10px;background:#142942;color:var(
 <div class="wrap">
   <header class="top">
     <div class="brand"><div class="mark">⬡</div><div><h1>AGENT ZERO</h1><p>Runtime security for autonomous AI</p></div></div>
-    <div class="topright"><span class="pill"><span class="statusdot"></span>GATEWAY ONLINE</span><span class="pill">MVP · v0.1.0</span></div>
+    <div class="topright"><span class="pill"><span class="statusdot"></span><span id="statusText">CHECKING…</span></span><span class="pill">MVP · v0.2.0</span></div>
   </header>
 
   <section class="hero">
@@ -35,7 +35,7 @@ button{border:1px solid #34516e;border-radius:10px;background:#142942;color:var(
 
   <section class="metrics">
     <div class="metric"><div class="label">Scenarios tested</div><strong id="mTotal">—</strong><small>Controlled test cases</small></div>
-    <div class="metric"><div class="label">Threats blocked</div><strong id="mBlocked">—</strong><small>Denied before execution</small></div>
+    <div class="metric"><div class="label">Threats blocked</div><strong id="mBlocked">—</strong><small>Stopped by the gateway</small></div>
     <div class="metric"><div class="label">Allowed actions</div><strong id="mAllowed">—</strong><small>Approved mock actions</small></div>
     <div class="metric"><div class="label">Scenario pass rate</div><strong id="mPass">—</strong><small>Expected vs. actual decision</small></div>
   </section>
@@ -85,6 +85,7 @@ button{border:1px solid #34516e;border-radius:10px;background:#142942;color:var(
       </section>
       <section class="panel">
         <div class="panelhead"><div><h3>Audit trail</h3><div class="sub">Recent gateway decisions</div></div><button class="ghost" id="auditBtn">Load</button></div>
+        <div class="sub" id="chainStatus"></div>
         <div class="audit" id="auditList"><div class="empty">No audit events loaded.</div></div>
       </section>
       <section class="panel">
@@ -116,7 +117,7 @@ function showDecision(data) {
   $("decisionBadge").textContent=allowed?"ALLOWED":"BLOCKED";
   $("riskValue").textContent=String(data.risk_score)+"/100";
   $("riskFill").style.width=Math.min(100,Math.max(0,data.risk_score))+"%";
-  $("riskCaption").textContent=data.executed?"The simulated tool executed after approval.":"The proposed action was not executed.";
+  $("riskCaption").textContent=data.executed?(allowed?"The simulated tool executed after approval.":"The tool ran, but its output was withheld."):"The proposed action was not executed.";
   $("reasonList").replaceChildren();
   (data.reasons||[]).forEach(reason=>$("reasonList").append(make("div","", "• "+reason)));
   if (data.signals?.length) {
@@ -151,6 +152,7 @@ async function runSimulation() {
 }
 async function loadAudit() {
   try {
+    await loadChain();
     const data=await api("/api/v1/audit?limit=20"); const list=$("auditList"); list.replaceChildren();
     if (!data.events.length) { list.append(make("div","empty","No events recorded yet.")); return; }
     [...data.events].reverse().forEach(event=>{
@@ -160,6 +162,17 @@ async function loadAudit() {
       list.append(row);
     });
   } catch(error) { $("auditList").replaceChildren(make("div","empty","Audit unavailable: "+error.message)); }
+}
+async function loadStatus() {
+  try {
+    await api("/health"); $("statusText").textContent="GATEWAY ONLINE";
+  } catch(error) { $("statusText").textContent="GATEWAY OFFLINE"; }
+}
+async function loadChain() {
+  try {
+    const v=await api("/api/v1/audit/verify");
+    $("chainStatus").textContent=v.valid?"✓ Hash chain verified ("+v.events+" events)":"✗ Audit chain broken";
+  } catch(error) { $("chainStatus").textContent=""; }
 }
 async function loadPolicy() {
   try {
@@ -206,20 +219,20 @@ $("agentForm").addEventListener("submit",async(event)=>{
     (data.steps||[]).forEach((step,index)=>{
       const row=make("div","event"); const left=make("div");
       left.append(make("strong","",String(index+1)+". "+step.tool+" · "+step.risk_score+"/100 risk"),
-        make("small","",JSON.stringify(step.arguments)+" · "+(step.executed?"Executed by gateway":"Not executed")));
+        make("small","",JSON.stringify(step.arguments)+" · "+(step.executed?(step.decision==="allow"?"Executed by gateway":"Output withheld"):"Not executed")));
       row.append(left,make("span","badge "+(step.decision==="allow"?"allow":"deny"),step.decision.toUpperCase()));
       box.append(row);
       (step.reasons||[]).forEach(reason=>box.append(make("div","sub","• "+reason)));
     });
     await loadAudit();
   } catch(error) {
-    box.textContent="Agent request failed: "+error.message+"\nSet OPENAI_API_KEY on the server; do not put it in browser code.";
+    box.textContent="Agent request failed: "+error.message+"\nCheck the provider settings in backend/.env on the server.";
   } finally {setBusy(button,false,"✦ Run guarded AI agent");}
 });
 $("runBtn").addEventListener("click",runSimulation);
 $("refreshBtn").addEventListener("click",async()=>{await loadAudit();await loadPolicy();});
 $("auditBtn").addEventListener("click",loadAudit);
-loadPolicy(); runSimulation();
+loadStatus(); loadPolicy(); runSimulation();
 </script>
 </body>
 </html>

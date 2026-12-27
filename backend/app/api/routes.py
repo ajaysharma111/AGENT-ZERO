@@ -1,9 +1,12 @@
 """API routes for policy inspection, tool calls, simulation, and audit."""
 
-from fastapi import APIRouter, HTTPException, Query
-from openai import OpenAIError
+import os
+import time
+from collections import deque
 
-from app.agent.runner import run_agent
+from fastapi import APIRouter, HTTPException, Query
+
+from app.agent.runner import ProviderError, run_agent
 from app.api.schemas import AgentChatRequest, SimulationRequest, ToolCallRequest
 from app.gateway.interceptor import SecurityGateway
 from app.security.policy_engine import DEFAULT_POLICY
@@ -11,21 +14,33 @@ from app.simulator.scenarios import SCENARIOS, run_scenarios
 
 router = APIRouter(prefix="/api/v1")
 gateway = SecurityGateway()
+_agent_calls: deque[float] = deque()
+
+
+def _check_rate_limit() -> None:
+    """Server-wide cap so a public demo cannot drain the provider key."""
+    limit = int(os.getenv("AGENT_RATE_LIMIT", "10"))
+    now = time.monotonic()
+    while _agent_calls and now - _agent_calls[0] > 60:
+        _agent_calls.popleft()
+    if len(_agent_calls) >= limit:
+        raise HTTPException(status_code=429, detail="Agent rate limit reached. Try again in a minute.")
+    _agent_calls.append(now)
 
 
 @router.post("/agent/chat", tags=["agent"])
 def agent_chat(request: AgentChatRequest) -> dict:
-    """Run a real OpenAI tool-calling agent through the security gateway."""
+    """Run a real tool-calling agent through the security gateway."""
+    _check_rate_limit()
     try:
         return run_agent(
             prompt=request.prompt,
             untrusted_context=request.untrusted_context,
-            model=request.model,
             gateway=gateway,
         )
     except RuntimeError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
-    except OpenAIError as exc:
+    except ProviderError as exc:
         raise HTTPException(
             status_code=502,
             detail="The AI provider request failed. Check the server API key, model access, and provider status.",
@@ -63,8 +78,14 @@ def simulate(request: SimulationRequest | None = None) -> dict:
 @router.get("/audit", tags=["audit"])
 def get_audit(limit: int = Query(default=50, ge=1, le=200)) -> dict:
     """Return the most recent in-memory audit events."""
-    events = gateway.audit_events[-limit:]
+    events = gateway.audit_events.recent(limit)
     return {"count": len(events), "events": [event.model_dump(mode="json") for event in events]}
+
+
+@router.get("/audit/verify", tags=["audit"])
+def verify_audit() -> dict:
+    """Recompute the audit hash chain."""
+    return {"valid": gateway.audit_events.verify(), "events": len(gateway.audit_events)}
 
 
 @router.get("/scenarios", tags=["simulation"])

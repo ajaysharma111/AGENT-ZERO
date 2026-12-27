@@ -17,4 +17,3 @@ class SimulationRequest(BaseModel):
 class AgentChatRequest(BaseModel):
     prompt: str = Field(min_length=1, max_length=8_000)
     untrusted_context: str = Field(default="", max_length=12_000)
-    model: str | None = Field(default=None, max_length=100)

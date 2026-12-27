@@ -14,8 +14,16 @@ AGENT ZERO is a small, inspectable runtime security gateway for tool-using AI ag
 - **Heuristic threat signals:** flags common prompt-injection phrases and suspicious data-transfer intent in untrusted text.
 - **Risk assessment:** combines policy violations and threat signals into an explainable decision.
 - **Audit trail:** records the proposed action, decision, reasons, and whether the tool actually executed.
-- **Real AI agent adapter:** uses OpenAI tool calling; every model-proposed calculator or demo-file action is intercepted by the gateway before execution.\n- **Attack simulator:** runs benign and malicious scenarios against mock tools without touching real files or networks.
+- **Real AI agent adapter:** uses Gemini or OpenAI tool calling; every model-proposed calculator or demo-file action is intercepted by the gateway before execution.
+- **Attack simulator:** runs benign and malicious scenarios against mock tools without touching real files or networks.
 - **Tests:** covers allowed calls, denied calls, injection signals, and audit records.
+
+## New in 0.2
+
+- **Tool-output scanning:** a poisoned document is read, then withheld from the agent.
+- **Hash-chained audit log:** `GET /api/v1/audit/verify` detects edited or reordered events. It is still in memory only.
+- **Hardening:** calculator input can no longer crash the server, hidden and full-width characters are normalised, and agent chat is rate limited (`AGENT_RATE_LIMIT`, default 10 per minute).
+- **Honest measurement:** `python evaluate.py` (in `backend`) shows what the heuristics catch and miss.
 
 ## Architecture
 
@@ -55,10 +63,13 @@ cd backend
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
-uvicorn app.main:app --reload
+cp .env.example .env   # then edit .env: provider and API key
+uvicorn app.main:app --reload --env-file .env
 ```
 
-Copy `backend/.env.example` to `backend/.env`, add your server-side OpenAI API key, then start the app. Never expose the key in frontend code or commit it.\n\nOpen the interactive dashboard at [http://127.0.0.1:8000/](http://127.0.0.1:8000/) or API docs at [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs).
+Gemini and OpenAI are supported (`LLM_PROVIDER`). Keys stay on the server; never commit them.
+
+Open the interactive dashboard at [http://127.0.0.1:8000/](http://127.0.0.1:8000/) or API docs at [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs).
 
 Run tests:
 
@@ -131,11 +142,14 @@ The simulator operates only on in-memory mock tools. It does not execute shell c
 
 | Method | Endpoint | Description |
 |---|---|---|
-| GET | `/` | Interactive security dashboard |\n| GET | `/health` | Health check |
+| GET | `/` | Interactive security dashboard |
+| GET | `/health` | Health check |
 | GET | `/api/v1/policies` | Current policy configuration |
-| POST | `/api/v1/agent/chat` | Run OpenAI agent with gateway-intercepted tool calls |\n| POST | `/api/v1/tool-calls` | Evaluate and optionally execute a simulated tool call |
+| POST | `/api/v1/agent/chat` | Run the guarded agent with gateway-intercepted tool calls |
+| POST | `/api/v1/tool-calls` | Evaluate and optionally execute a simulated tool call |
 | POST | `/api/v1/simulate` | Run safe built-in attack scenarios |
-| GET | `/api/v1/audit` | Read recent in-memory audit events |\n| GET | `/api/v1/scenarios` | List built-in simulation scenarios |
+| GET | `/api/v1/audit` | Read recent in-memory audit events |
+| GET | `/api/v1/scenarios` | List built-in simulation scenarios |
 
 ## Security model and limitations
 
@@ -172,8 +186,9 @@ AGENT-ZERO/
 - [x] Explainable decisions and audit events
 - [x] Safe attack simulation
 - [x] Automated tests
-- [x] Browser dashboard for simulation, manual tool tests, and audit review\n- [ ] Live event stream
-- [x] OpenAI tool-calling agent adapter behind the runtime gateway
+- [x] Browser dashboard for simulation, manual tool tests, and audit review
+- [ ] Live event stream
+- [x] Gemini/OpenAI tool-calling agent adapter behind the runtime gateway
 - [ ] Persistent, tamper-evident audit storage
 - [ ] Expanded evaluation corpus and measured precision/recall
 

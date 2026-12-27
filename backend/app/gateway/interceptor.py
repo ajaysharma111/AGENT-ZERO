@@ -1,6 +1,6 @@
 """Tool-call interception, policy evaluation, execution, and audit."""
 
-from app.gateway.audit import AuditEvent
+from app.gateway.audit import AuditEvent, AuditLog
 from app.gateway.tools import execute_simulated_tool
 from app.security.models import Decision
 from app.security.policy_engine import DEFAULT_POLICY, PolicyConfig, evaluate_policy
@@ -12,7 +12,7 @@ class SecurityGateway:
 
     def __init__(self, policy: PolicyConfig = DEFAULT_POLICY):
         self.policy = policy
-        self.audit_events: list[AuditEvent] = []
+        self.audit_events = AuditLog()
 
     def handle(
         self,
@@ -32,11 +32,24 @@ class SecurityGateway:
             try:
                 result = execute_simulated_tool(tool, arguments)
                 executed = True
-            except (ValueError, FileNotFoundError, PermissionError, ZeroDivisionError) as exc:
+            except (ValueError, OSError, ArithmeticError, RecursionError) as exc:
                 error = str(exc)
                 decision.decision = Decision.DENY
                 decision.risk_score = max(decision.risk_score, 50)
                 decision.reasons.append(f"Simulated tool execution failed safely: {error}")
+
+        # Tool output is untrusted too: withhold it if it carries instructions.
+        output_signals = []
+        if executed:
+            output_signals = inspect_untrusted_text(str(result.get("content", "")))
+        if output_signals:
+            result = None
+            decision.decision = Decision.DENY
+            decision.risk_score = max(decision.risk_score, 75)
+            decision.signals = decision.signals + output_signals
+            decision.reasons.append(
+                "Tool output contained suspicious instructions and was withheld from the agent."
+            )
 
         event = AuditEvent(
             actor=actor,

@@ -4,6 +4,7 @@ from fastapi.testclient import TestClient
 
 from app.main import app
 from app.gateway.interceptor import SecurityGateway
+from app.simulator.scenarios import SCENARIOS
 
 
 client = TestClient(app)
@@ -84,7 +85,7 @@ def test_safe_simulation_scenarios_pass():
     response = client.post("/api/v1/simulate", json={})
     assert response.status_code == 200
     body = response.json()
-    assert body["count"] == 5
+    assert body["count"] == len(SCENARIOS)
     assert all(item["passed"] for item in body["results"])
 
 
