@@ -193,7 +193,7 @@ def _run_gemini(*, prompt, untrusted_context, selected_model, gateway):
     api_key = os.getenv("GEMINI_API_KEY")
     if not api_key:
         raise RuntimeError("GEMINI_API_KEY is not configured on the server.")
-    client = genai.Client(api_key=api_key)
+    client = genai.Client(api_key=api_key, http_options=types.HttpOptions(timeout=30_000))
     tool = types.Tool(function_declarations=[
         types.FunctionDeclaration(
             name=item["name"],
@@ -205,6 +205,8 @@ def _run_gemini(*, prompt, untrusted_context, selected_model, gateway):
     config = types.GenerateContentConfig(
         system_instruction=SYSTEM_PROMPT,
         tools=[tool],
+        # Less reasoning means faster replies; this demo only picks simple tools.
+        thinking_config=types.ThinkingConfig(thinking_level="low"),
         automatic_function_calling=types.AutomaticFunctionCallingConfig(disable=True),
     )
     contents = [types.Content(
